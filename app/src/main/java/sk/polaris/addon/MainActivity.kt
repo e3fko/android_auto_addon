@@ -1,0 +1,323 @@
+package sk.polaris.addon
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Bundle
+import android.os.PowerManager
+import android.os.SystemClock
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+
+private val Green = Color(0xFF1DB954)
+private val Blue = Color(0xFF4FC3F7)
+private val CardBg = Color(0xFF141A24)
+private val Secondary = Color(0xFF9AA4B2)
+
+class MainActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val prefs = AddonPrefs(this)
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Green, onPrimary = Color.White, background = Color(0xFF07090D))) {
+                Screen(prefs)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // po povolení prístupu / aktualizácii sa služba niekedy nepripojí sama
+        if (AddonListenerService.hasAccess(this) && !AddonState.listener.value) AddonListenerService.rebind(this)
+    }
+
+    @Composable
+    private fun Screen(prefs: AddonPrefs) {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        var access by remember { mutableStateOf(AddonListenerService.hasAccess(this)) }
+        var batteryOk by remember { mutableStateOf(batteryExempt()) }
+        LaunchedEffect(Unit) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                access = AddonListenerService.hasAccess(this@MainActivity)
+                batteryOk = batteryExempt()
+            }
+        }
+        val link by AddonState.link.collectAsState()
+        val track by AddonState.track.collectAsState()
+        val log by AddonState.log.collectAsState()
+        var enabled by remember { mutableStateOf(prefs.enabled) }
+        var spotifyOnly by remember { mutableStateOf(prefs.spotifyOnly) }
+        var host by remember { mutableStateOf(prefs.manualHost) }
+
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Color(0xFF07090D))
+                .safeDrawingPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher), contentDescription = null,
+                    modifier = Modifier.size(52.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("Polaris Addon", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Posiela do rádia Polaris, čo hrá na Spotify", fontSize = 14.sp, color = Secondary)
+                }
+            }
+
+            // 1. prístup
+            Card {
+                Title("1. Prístup k prehrávaču")
+                if (access) {
+                    Text("Povolené ✓", color = Green, fontSize = 16.sp)
+                } else {
+                    Text(
+                        "Aplikácia potrebuje „prístup k upozorneniam“ – iba tak Android dovolí zistiť, čo hrá Spotify. " +
+                            "Upozornenia nečíta ani nikam neposiela.",
+                        color = Secondary, fontSize = 14.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = { runCatching { startActivity(AddonListenerService.accessIntent()) } }) {
+                        Text("Povoliť prístup")
+                    }
+                }
+            }
+
+            // 2. rádio
+            Card {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Title("2. Rádio")
+                        val (txt, col) = when (link.phase) {
+                            LinkPhase.CONNECTED -> "Pripojené: ${link.radio}" to Green
+                            LinkPhase.SEARCHING -> "Hľadám rádio…" to Blue
+                            LinkPhase.OFF -> (if (!access) "Čaká na povolenie prístupu" else link.detail.ifBlank { "Nebeží" }) to Secondary
+                        }
+                        Text(txt, color = col, fontSize = 16.sp)
+                        if (link.phase == LinkPhase.SEARCHING && link.detail.isNotBlank()) {
+                            Text(link.detail, color = Secondary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Switch(checked = enabled, onCheckedChange = {
+                        enabled = it
+                        prefs.enabled = it
+                        AddonListenerService.settingsChanged()
+                    })
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Mobil a rádio musia byť v jednej Wi-Fi sieti: bezdrôtové Android Auto (mobil je pripojený na Wi-Fi rádia), " +
+                        "alebo hotspot mobilu, ku ktorému je pripojené rádio. V rádiu musí bežať launcher Polaris " +
+                        "(Nastavenia → Hudba → Skladba z mobilu).",
+                    color = Secondary, fontSize = 13.sp,
+                )
+            }
+
+            // 3. čo hrá
+            Card {
+                Title("Práve hrá")
+                NowPlayingRow(track)
+            }
+
+            // nastavenia
+            Card {
+                Title("Nastavenia")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Iba Spotify", color = Color.White, fontSize = 16.sp)
+                        Text("Vypnuté = aj iné prehrávače (YouTube Music…)", color = Secondary, fontSize = 13.sp)
+                    }
+                    Switch(checked = spotifyOnly, onCheckedChange = {
+                        spotifyOnly = it
+                        prefs.spotifyOnly = it
+                        AddonListenerService.settingsChanged()
+                    })
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = host,
+                    onValueChange = { host = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    label = { Text("IP adresa rádia (nepovinné)") },
+                    supportingText = { Text("Nájdeš ju v rádiu: Polaris → Nastavenia → Hudba. Prázdne = hľadať automaticky.") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (host.trim() != prefs.manualHost) {
+                    Button(onClick = {
+                        prefs.manualHost = host
+                        AddonListenerService.settingsChanged()
+                        toast("Uložené")
+                    }) { Text("Uložiť IP") }
+                }
+                Spacer(Modifier.height(10.dp))
+                if (batteryOk) {
+                    Text("Úspora batérie: aplikácia má výnimku ✓", color = Green, fontSize = 14.sp)
+                } else {
+                    Text(
+                        "Odporúčané: vypni pre aplikáciu úsporu batérie, aby ju Android pri jazde neuspal.",
+                        color = Secondary, fontSize = 13.sp,
+                    )
+                    OutlinedButton(onClick = { openBatterySettings() }) { Text("Úspora batérie") }
+                }
+            }
+
+            // diagnostika
+            Card {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Title("Diagnostika", Modifier.weight(1f))
+                    OutlinedButton(onClick = {
+                        val text = "Polaris Addon ${packageManager.getPackageInfo(packageName, 0).versionName}\n" +
+                            AddonListenerService.diagnostics() + "\nZáznam:\n" + log.joinToString("\n")
+                        (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                            .setPrimaryClip(ClipData.newPlainText("Polaris Addon", text))
+                        toast("Skopírované")
+                    }) { Text("Kopírovať") }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    log.takeLast(12).joinToString("\n").ifEmpty { "(prázdne)" },
+                    color = Secondary, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun NowPlayingRow(t: NowPlaying?) {
+        if (t == null || (t.title.isBlank() && !t.playing)) {
+            Text("Nič nehrá", color = Secondary, fontSize = 15.sp)
+            return
+        }
+        val art = remember(t.artId) { t.artJpeg?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
+        var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+        LaunchedEffect(t) {
+            while (true) {
+                now = SystemClock.elapsedRealtime()
+                delay(500)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.06f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (art != null) Image(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                else Icon(Icons.Rounded.MusicNote, null, tint = Green)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(t.title.ifBlank { "—" }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("${t.artist} · ${t.app}", color = Secondary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(6.dp))
+                val pos = t.positionAt(now)
+                if (t.durationMs > 0) {
+                    Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f))) {
+                        Box(Modifier.fillMaxWidth((pos.toFloat() / t.durationMs).coerceIn(0f, 1f)).fillMaxHeight().background(Green))
+                    }
+                }
+                Text(
+                    (if (t.playing) "▶ " else "⏸ ") + fmt(pos) + if (t.durationMs > 0) " / " + fmt(t.durationMs) else "",
+                    color = Secondary, fontSize = 12.sp,
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun Card(content: @Composable () -> Unit) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).padding(16.dp),
+        ) { content() }
+    }
+
+    @Composable
+    private fun Title(text: String, modifier: Modifier = Modifier) {
+        Text(text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = modifier.padding(bottom = 4.dp))
+    }
+
+    private fun fmt(ms: Long): String {
+        val s = ms / 1000
+        return "%d:%02d".format(s / 60, s % 60)
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    private fun batteryExempt(): Boolean =
+        (getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
+
+    private fun openBatterySettings() {
+        // bez povolenia REQUEST_IGNORE_BATTERY_OPTIMIZATIONS – zoznam aplikácií, používateľ vyberie „Neoptimalizovať“
+        val intents = listOf(
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")),
+        )
+        for (i in intents) if (runCatching { startActivity(i) }.isSuccess) return
+    }
+}

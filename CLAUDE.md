@@ -1,0 +1,51 @@
+# Polaris Addon (repo android_auto_addon) – kontext pre Claude Code
+
+Aplikácia do **mobilu** (nie do rádia): číta, čo hrá na Spotify (MediaSession), a posiela to cez Wi-Fi launcheru
+**Polaris** v rádiu Seat Altea. Launcher je samostatný projekt `C:\Users\mato\Documents\Altealauncher`
+(GitHub `e3fko/altealauncher`, balík `sk.altea.launcher`, má vlastný CLAUDE.md – prečítaj aj ten).
+Vznikla 2026-12-10 (addon 1.0 + launcher v2.15), lebo ZLink (bezdrôtové Android Auto v rádiu) launcheru názov
+skladby nedáva ani v MediaSession, ani v upozorneniach.
+Majiteľ komunikuje po **slovensky** – odpovedaj po slovensky, UI texty sú po slovensky. Chce kompletné, otestované riešenia.
+
+## Technológie / build
+- Kotlin 2.0.21, Compose (BOM 2024.10.01), Material 3, AGP 8.7.3, Gradle 8.9, JDK 17 – rovnako ako launcher.
+- `minSdk 26`, `targetSdk 35`, balík `sk.polaris.addon`, žiadne knižnice navyše (org.json, java.net).
+- Lokálne: `JAVA_HOME=~/.jdks/jdk-17.*` + `./gradlew :app:assembleDebug`; `local.properties` (negitovaný) so `sdk.dir`.
+- CI: `.github/workflows/build.yml` → `:app:assembleRelease`, artefakt `PolarisAddon-apk` (podpísaný debug kľúčom).
+
+## Ako to funguje
+- `AddonListenerService` (NotificationListenerService) – systém ju drží pri živote, takže v nej beží všetko:
+  `PlayerWatcher` (MediaSessionManager.getActiveSessions s komponentom služby; predvolene iba `com.spotify.music`,
+  Prefs `spotifyOnly`; skóre hrá +4 / má názov +2 / Spotify +1) a `LinkClient`. Upozornenia sa nečítajú.
+- `PlayerWatcher` → `NowPlaying` (pozícia v čase `atElapsed`, obal JPEG ≤ 320 px, `artId` = CRC32).
+- `LinkClient` (vlákna, blokujúce sokety):
+  - kandidáti: ručná IP (Prefs `host`) → posledná úspešná → majáky z rádia (UDP 47802, posledných 15 s) →
+    odpovede na `discover` (broadcast UDP 47801 cez nenaviazaný socket aj cez každú Wi-Fi `Network`) →
+    brány Wi-Fi sietí → 192.168.49.1 ak existuje rozhranie `p2p*`;
+  - Wi-Fi siete sleduje `registerNetworkCallback` (TRANSPORT_WIFI, odstránené INTERNET/NOT_RESTRICTED/TRUSTED/NOT_VPN),
+    TCP sa skúša najprv `network.bindSocket()` pre každú Wi-Fi, potom nenaviazane (hotspot / Wi-Fi Direct);
+  - po spojení: `hello`, potom `art` pri zmene, `state` pri zmene a aspoň každé 2 s, `ping` každých 5 s;
+    čítanie s timeoutom 15 s; príkazy `cmd` → `PlayerWatcher.command` na hlavnom vlákne;
+  - počas spojenia WifiLock (HIGH_PERF), MulticastLock po celý čas.
+- `AddonState` – StateFlow pre UI + záznam (posledných 60 riadkov, log tag `PolarisAddon`).
+- Protokol je v `Protocol.kt` a v README; strana rádia je `media/PhoneLink.kt` v launcheri – **meniť obe naraz**
+  (zvýšiť `VERSION`/`PROTOCOL`).
+
+## Testovanie
+- Emulátor `Altea_Tablet_1280x720` (API 30) – stačí jeden: nainštaluj launcher aj addon, potom
+  `adb shell cmd notification allow_listener sk.polaris.addon/sk.polaris.addon.AddonListenerService`,
+  v addone vypni „Iba Spotify“ (alebo zapíš `shared_prefs/polaris_addon.xml` cez `run-as`),
+  `adb shell am start -n sk.polaris.addon/.DemoPlayerActivity` (debug demo prehrávač, 2 skladby s obalom),
+  launcheru vezmi prístup k upozorneniam (`cmd notification disallow_listener sk.altea.launcher/sk.altea.launcher.media.MediaListenerService`),
+  inak zobrazí lokálnu demo reláciu namiesto „mobilu“ (po teste prístup vráť `allow_listener`).
+  Addon nájde rádio cez maják (10.0.2.15/16) a karta hudby v launcheri ukáže „… · mobil“, minútu a tlačidlá.
+- Logy: `adb logcat -s PolarisAddon PolarisLink PolarisMedia`.
+
+## Overené / otvorené
+- Overené v emulátore (2026-12-10): vyhľadanie majákom, spojenie drží (ping/pong), názov + obal + minúta,
+  ďalšia/pauza z rádia, po zabití addonu launcher kartu vyprázdni.
+- **Neoverené na skutočnom mobile + rádiu.** Riziko: pri bezdrôtovom AA si sieť k rádiu môže vyžiadať Android Auto
+  cez `WifiNetworkSpecifier` – taká sieť nemusí byť pre iné aplikácie viditeľná/použiteľná. Vtedy pomôže maják
+  (prichádza nenaviazane), ručná IP, alebo hotspot mobilu. Pri probléme si vypýtaj text z „Diagnostika → Kopírovať“.
+- Nápady: Bluetooth (RFCOMM) ako záloha – na FYT rádiách býva BT mimo Androidu, preto zatiaľ iba Wi-Fi;
+  automatické spustenie po pripojení k Wi-Fi rádia; ďalšie prehrávače (už ide vypnutím „Iba Spotify“).

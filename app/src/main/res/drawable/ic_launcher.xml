@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikona: tmavý kruh, hudobná nota a vlny Wi-Fi (posiela do rádia Polaris) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF0E1726"
+        android:pathData="M54,4a50,50 0,1 1,0 100a50,50 0,1 1,0 -100z" />
+    <!-- nota -->
+    <path android:fillColor="#FF1DB954"
+        android:pathData="M44,30 L70,24 L70,66 A9,8 0,1 1,64 58.5 L64,38 L50,41.2 L50,72 A9,8 0,1 1,44 64.5 Z" />
+    <!-- vlny -->
+    <path android:strokeColor="#FF4FC3F7" android:strokeWidth="4" android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M78,40 A14,14 0,0 1,78 60 M84,33 A24,24 0,0 1,84 67" />
+</vector>
