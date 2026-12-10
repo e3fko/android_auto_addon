@@ -1,7 +1,7 @@
 # Polaris Addon (android_auto_addon)
 
 Malá aplikácia do **mobilu**, ktorá zisťuje, čo hrá na **Spotify**, a cez **Wi-Fi** to posiela do launchera
-**[Polaris](https://github.com/e3fko/altealauncher)** v rádiu auta. Rieši to, že ZLink / Android Auto prijímač
+**[Polaris](https://github.com/e3fko/Polaris-launcher)** v rádiu auta. Rieši to, že ZLink / Android Auto prijímač
 v rádiu nedáva launcheru názov skladby.
 
 Do rádia posiela: názov skladby, interpreta, album, **obal albumu**, dĺžku a **aktuálnu minútu**, či hrá / je pauza.

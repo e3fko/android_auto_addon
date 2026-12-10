@@ -2,7 +2,7 @@
 
 Aplikácia do **mobilu** (nie do rádia): číta, čo hrá na Spotify (MediaSession), a posiela to cez Wi-Fi launcheru
 **Polaris** v rádiu Seat Altea. Launcher je samostatný projekt `C:\Users\mato\Documents\Altealauncher`
-(GitHub `e3fko/altealauncher`, balík `sk.altea.launcher`, má vlastný CLAUDE.md – prečítaj aj ten).
+(GitHub `e3fko/Polaris-launcher`, predtým altealauncher, balík `sk.altea.launcher`, má vlastný CLAUDE.md – prečítaj aj ten).
 Vznikla 2026-12-10 (addon 1.0 + launcher v2.15), lebo ZLink (bezdrôtové Android Auto v rádiu) launcheru názov
 skladby nedáva ani v MediaSession, ani v upozorneniach.
 Majiteľ komunikuje po **slovensky** – odpovedaj po slovensky, UI texty sú po slovensky. Chce kompletné, otestované riešenia.
