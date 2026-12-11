@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
  * - `GET /now`  → `{"v":1,"title","artist","album","pkg","app","playing","pos","dur","speed","ts","artId"}`
  * - `GET /art`  → JPEG 200×200 aktuálneho obalu (`image/jpeg`), 404 ak obal nie je
  * - `GET /cmd?c=play_pause|play|pause|next|prev` → `ok`
- * - `GET /ping` → `{"name":"PolarisAddon","ver":1,"device":"…"}`
+ * - `GET /ping` → `{"name":"PolarisAddon","ver":1,"device":"…","ips":["192.168.43.54",…]}`
  *
  * Beží v [AddonListenerService], teda aj keď je aplikácia zatvorená.
  */
@@ -135,6 +135,7 @@ class RadioServer(
                     "/ping" -> respond(
                         out, 200, "application/json; charset=utf-8",
                         JSONObject().put("name", "PolarisAddon").put("ver", Protocol.HTTP_VERSION).put("device", deviceName)
+                            .put("ips", org.json.JSONArray(ipv4()))
                             .toString().toByteArray(Charsets.UTF_8),
                     )
                     else -> respond(out, 404, "text/plain", "not found".toByteArray())
@@ -220,6 +221,12 @@ class RadioServer(
         out.write(body)
         out.flush()
     }
+
+    /** IPv4 adresy mobilu (bez loopback) – rádio ich skúsi pri ďalšom hľadaní. */
+    private fun ipv4(): List<String> = runCatching {
+        NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
+            .flatMap { ni -> ni.inetAddresses.toList().filterIsInstance<Inet4Address>().mapNotNull { it.hostAddress } }
+    }.getOrElse { emptyList() }
 
     companion object {
         /** IPv4 rozhrania mobilu („wlan0 192.168.43.54/24“). */

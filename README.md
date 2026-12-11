@@ -33,7 +33,7 @@ Wi-Fi Direct 192.168.49.1, alebo ručná **IP adresa rádia** v aplikácii. Hod�
 | `GET /now` | `{"v":1,"title","artist","album","pkg","app","playing","pos","dur","speed","ts","artId"}` – `pos` v ms k času `ts` (epoch ms) |
 | `GET /art` | JPEG 200×200 aktuálneho obalu (`image/jpeg`), 404 ak nie je |
 | `GET /cmd?c=play_pause\|play\|pause\|next\|prev` | `ok` |
-| `GET /ping` | `{"name":"PolarisAddon","ver":1,"device":"…"}` |
+| `GET /ping` | `{"name":"PolarisAddon","ver":1,"device":"…","ips":["192.168.43.54",…]}` |
 
 Rádio: posledná funkčná IP, inak sken /24 (32 súbežne, `/ping` s timeoutom 300 ms, každých 10 s);
 potom `/now` každú 1 s (timeout 800 ms), `/art` pri zmene `artId`; 3 chyby po sebe = mobil stratený.

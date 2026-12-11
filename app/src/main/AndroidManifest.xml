@@ -9,6 +9,17 @@
     <!-- Wi-Fi nezaspí, kým je mobil pripojený k rádiu -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Android 11+: bez tohto by addon nevidel názov prehrávača (posielal by „com.spotify.music“) -->
+    <queries>
+        <package android:name="com.spotify.music" />
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MEDIA_BUTTON" />
+        </intent>
+    </queries>
+
     <application
         android:label="@string/app_name"
         android:icon="@drawable/ic_launcher"

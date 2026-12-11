@@ -23,7 +23,10 @@ Majiteľ komunikuje po **slovensky** – odpovedaj po slovensky, UI texty sú po
   Prefs `spotifyOnly`; skóre hrá +4 / má názov +2 / Spotify +1), `RadioServer` a `LinkClient`. Upozornenia sa nečítajú.
 - **`RadioServer` (hlavná cesta od 1.1, 2026-12-11):** HTTP server `ServerSocket` 0.0.0.0:47802 (TCP; UDP maják
   na rovnakom čísle portu nevadí), vlákno na accept + malý pool. `/now` JSON, `/art` JPEG 200×200 (orez + cache
-  podľa artId), `/cmd?c=play_pause|play|pause|next|prev` → `PlayerWatcher.command` na hlavnom vlákne, `/ping`.
+  podľa artId), `/cmd?c=play_pause|play|pause|next|prev` → `PlayerWatcher.command` na hlavnom vlákne,
+  `/ping` (od 1.2 aj `"ips"` – IPv4 mobilu, rádio ich skúša pri ďalšom hľadaní).
+- 1.2: `<queries>` (Spotify, MediaBrowserService, MEDIA_BUTTON) – bez toho Android 11+ nedal názov prehrávača a
+  posielalo sa „com.spotify.music“; `label()` má zálohu „Spotify“.
   Dôvod: sieť ZLinku (AndroidAP_*) si vyžiada Android Auto cez `WifiNetworkSpecifier` – iné appky ju nevidia
   (ConnectivityManager 0 sietí) a odchádzajúce spojenia idú mobilnými dátami; prijaté spojenie z wlan0 však
   odpovedá cez wlan0. Rešpektuje prepínač `enabled`. Stav `AddonState.server` (posledná IP rádia, čas, počet),

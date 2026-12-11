@@ -157,7 +157,7 @@ class PlayerWatcher(
         runCatching {
             val pm = context.packageManager
             pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
-        }.getOrDefault(pkg)
+        }.getOrNull()?.takeIf { it.isNotBlank() && it != pkg } ?: if (pkg == Protocol.SPOTIFY) "Spotify" else pkg
     }
 
     /** Obal albumu zmenšený na 320 px, JPEG (~20–40 kB). */
