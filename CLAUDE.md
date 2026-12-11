@@ -11,7 +11,11 @@ Majiteľ komunikuje po **slovensky** – odpovedaj po slovensky, UI texty sú po
 - Kotlin 2.0.21, Compose (BOM 2024.10.01), Material 3, AGP 8.7.3, Gradle 8.9, JDK 17 – rovnako ako launcher.
 - `minSdk 26`, `targetSdk 35`, balík `sk.polaris.addon`, žiadne knižnice navyše (org.json, java.net).
 - Lokálne: `JAVA_HOME=~/.jdks/jdk-17.*` + `./gradlew :app:assembleDebug`; `local.properties` (negitovaný) so `sdk.dir`.
+- GitHub: **`e3fko/android_auto_addon`** (verejný, vytvorený 2026-12-11 cez API – `gh` CLI tu nie je nainštalované;
+  token sa dá vziať z `git credential fill` pre github.com). Po každej zmene commitni a pushni na `main`
+  (rovnako launcher), inak to majiteľ nemá kde stiahnuť.
 - CI: `.github/workflows/build.yml` → `:app:assembleRelease`, artefakt `PolarisAddon-apk` (podpísaný debug kľúčom).
+  Prvý beh na GitHube (2026-12-11) prešiel. Stav behov: `curl -s https://api.github.com/repos/e3fko/android_auto_addon/actions/runs?per_page=1`.
 
 ## Ako to funguje
 - `AddonListenerService` (NotificationListenerService) – systém ju drží pri živote, takže v nej beží všetko:
@@ -40,6 +44,13 @@ Majiteľ komunikuje po **slovensky** – odpovedaj po slovensky, UI texty sú po
   inak zobrazí lokálnu demo reláciu namiesto „mobilu“ (po teste prístup vráť `allow_listener`).
   Addon nájde rádio cez maják (10.0.2.15/16) a karta hudby v launcheri ukáže „… · mobil“, minútu a tlačidlá.
 - Logy: `adb logcat -s PolarisAddon PolarisLink PolarisMedia`.
+
+## Kde pokračovať (stav 2026-12-11)
+- Addon 1.0 je na GitHube a CI build prešiel; launcher v2.15 (strana rádia) je v `e3fko/Polaris-launcher`.
+- **Ďalší krok: test na skutočnom mobile + rádiu** – majiteľ nainštaluje APK z Actions, povolí prístup
+  k upozorneniam a vypne optimalizáciu batérie. Keď sa nespojí, vypýtaj si „Diagnostika → Kopírovať“ z addonu
+  a „Diagnostika hudby“ z launchera a podľa toho uprav hľadanie rádia (pozri riziko nižšie).
+- Až potom nápady zo zoznamu nižšie.
 
 ## Overené / otvorené
 - Overené v emulátore (2026-12-10): vyhľadanie majákom, spojenie drží (ping/pong), názov + obal + minúta,
