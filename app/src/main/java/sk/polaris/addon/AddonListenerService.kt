@@ -17,19 +17,25 @@ class AddonListenerService : NotificationListenerService() {
     private val main = Handler(Looper.getMainLooper())
     private var watcher: PlayerWatcher? = null
     private var link: LinkClient? = null
+    private var server: RadioServer? = null
 
     override fun onListenerConnected() {
         AddonState.setListener(true)
         AddonState.log("Služba spustená")
         val prefs = AddonPrefs(this)
+        // hlavná cesta: rádio sa pýta HTTP serveru v mobile; LinkClient (mobil sa pripája k rádiu) je záloha
+        val srv = RadioServer(deviceName(), { prefs.enabled }) { c -> main.post { watcher?.command(c) } }
         val l = LinkClient(this, prefs) { c -> main.post { watcher?.command(c) } }
         val w = PlayerWatcher(this, ComponentName(this, AddonListenerService::class.java), prefs) { np ->
             AddonState.setTrack(np)
+            srv.update(np)
             l.update(np)
         }
+        server = srv
         link = l
         watcher = w
         instance = this
+        srv.start()
         l.start()
         w.start()
     }
@@ -50,7 +56,15 @@ class AddonListenerService : NotificationListenerService() {
         watcher = null
         link?.stop()
         link = null
+        server?.stop()
+        server = null
         if (instance === this) instance = null
+    }
+
+    private fun deviceName(): String {
+        val m = android.os.Build.MODEL ?: "Mobil"
+        val b = android.os.Build.MANUFACTURER ?: ""
+        return if (m.startsWith(b, ignoreCase = true)) m else "$b $m".trim()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {}
@@ -68,7 +82,21 @@ class AddonListenerService : NotificationListenerService() {
             }
         }
 
-        fun diagnostics(): String = instance?.link?.diagnostics() ?: "Služba nebeží (chýba prístup k upozorneniam?)\n"
+        fun diagnostics(): String {
+            val s = instance ?: return "Služba nebeží (chýba prístup k upozorneniam?)\n"
+            return buildString {
+                val st = AddonState.server.value
+                appendLine(if (st.running) "Server beží na :${Protocol.HTTP_PORT}" else "Server nebeží ${st.error ?: ""}")
+                appendLine(
+                    if (st.lastIp.isEmpty()) "Rádio sa ešte nepýtalo"
+                    else "Rádio sa pýtalo z ${st.lastIp} (${st.lastTime}) ${st.lastPath}, spolu ${st.requests}×"
+                )
+                appendLine("Rozhrania: ${RadioServer.interfaces().joinToString().ifEmpty { "žiadne" }}")
+                appendLine()
+                appendLine("Záloha (mobil → rádio, TCP 47800 / UDP):")
+                append(s.link?.diagnostics() ?: "-\n")
+            }
+        }
 
         /** Systém niekedy službu po aktualizácii nepripojí – požiadaj o opätovné pripojenie. */
         fun rebind(context: Context) {

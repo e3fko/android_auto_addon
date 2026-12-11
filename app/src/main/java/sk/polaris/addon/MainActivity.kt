@@ -104,6 +104,20 @@ class MainActivity : ComponentActivity() {
             }
         }
         val link by AddonState.link.collectAsState()
+        val server by AddonState.server.collectAsState()
+        // čas poslednej požiadavky z rádia + zoznam rozhraní (obnovuje sa každé 2 s)
+        var lastSeen by remember { mutableLongStateOf(0L) }
+        LaunchedEffect(server.requests) { if (server.requests > 0) lastSeen = SystemClock.elapsedRealtime() }
+        var ifaces by remember { mutableStateOf(RadioServer.interfaces()) }
+        var tick by remember { mutableLongStateOf(0L) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(2000)
+                ifaces = RadioServer.interfaces()
+                tick++
+            }
+        }
+        val radioAsking = remember(tick, lastSeen) { lastSeen > 0 && SystemClock.elapsedRealtime() - lastSeen < 5000 }
         val track by AddonState.track.collectAsState()
         val log by AddonState.log.collectAsState()
         var enabled by remember { mutableStateOf(prefs.enabled) }
@@ -127,7 +141,7 @@ class MainActivity : ComponentActivity() {
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text("Polaris Addon", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("Posiela do rádia Polaris, čo hrá na Spotify", fontSize = 14.sp, color = Secondary)
+                    Text("Rádio Polaris si z mobilu berie, čo hrá na Spotify", fontSize = 14.sp, color = Secondary)
                 }
             }
 
@@ -154,14 +168,20 @@ class MainActivity : ComponentActivity() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Title("2. Rádio")
-                        val (txt, col) = when (link.phase) {
-                            LinkPhase.CONNECTED -> "Pripojené: ${link.radio}" to Green
-                            LinkPhase.SEARCHING -> "Hľadám rádio…" to Blue
-                            LinkPhase.OFF -> (if (!access) "Čaká na povolenie prístupu" else link.detail.ifBlank { "Nebeží" }) to Secondary
+                        val (txt, col) = when {
+                            !access -> "Čaká na povolenie prístupu" to Secondary
+                            !enabled -> "Posielanie je vypnuté" to Secondary
+                            radioAsking ->
+                                "Rádio sa pýta (${server.lastIp})" to Green
+                            server.running -> "Server beží na :${Protocol.HTTP_PORT} · čakám na rádio" to Blue
+                            else -> ("Server nebeží" + (server.error?.let { ": $it" } ?: "")) to Secondary
                         }
                         Text(txt, color = col, fontSize = 16.sp)
-                        if (link.phase == LinkPhase.SEARCHING && link.detail.isNotBlank()) {
-                            Text(link.detail, color = Secondary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (server.lastIp.isNotEmpty()) {
+                            Text(
+                                "Rádio sa pýtalo z ${server.lastIp} (${server.lastTime}) · ${server.requests}×",
+                                color = Secondary, fontSize = 12.sp,
+                            )
                         }
                     }
                     Switch(checked = enabled, onCheckedChange = {
@@ -172,9 +192,21 @@ class MainActivity : ComponentActivity() {
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Mobil a rádio musia byť v jednej Wi-Fi sieti: bezdrôtové Android Auto (mobil je pripojený na Wi-Fi rádia), " +
-                        "alebo hotspot mobilu, ku ktorému je pripojené rádio. V rádiu musí bežať launcher Polaris " +
-                        "(Nastavenia → Hudba → Skladba z mobilu).",
+                    "Rozhrania: " + ifaces.joinToString(" · ").ifEmpty { "žiadne" },
+                    color = Secondary, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+                )
+                Spacer(Modifier.height(6.dp))
+                val (ltxt, lcol) = when (link.phase) {
+                    LinkPhase.CONNECTED -> "Záloha: pripojené k ${link.radio}" to Green
+                    LinkPhase.SEARCHING -> "Záloha (hotspot): hľadám rádio…" to Secondary
+                    LinkPhase.OFF -> "Záloha: ${link.detail.ifBlank { "nebeží" }}" to Secondary
+                }
+                Text(ltxt, color = lcol, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Rádio (launcher Polaris) si skladbu pýta samo, keď je mobil pripojený na jeho Wi-Fi " +
+                        "(bezdrôtové Android Auto / ZLink) – aplikáciu netreba mať otvorenú. " +
+                        "V rádiu: Nastavenia → Hudba → Skladba z mobilu.",
                     color = Secondary, fontSize = 13.sp,
                 )
             }
@@ -203,7 +235,7 @@ class MainActivity : ComponentActivity() {
                 OutlinedTextField(
                     value = host,
                     onValueChange = { host = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    label = { Text("IP adresa rádia (nepovinné)") },
+                    label = { Text("IP adresa rádia – záloha (nepovinné)") },
                     supportingText = { Text("Nájdeš ju v rádiu: Polaris → Nastavenia → Hudba. Prázdne = hľadať automaticky.") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

@@ -20,9 +20,16 @@ Majiteľ komunikuje po **slovensky** – odpovedaj po slovensky, UI texty sú po
 ## Ako to funguje
 - `AddonListenerService` (NotificationListenerService) – systém ju drží pri živote, takže v nej beží všetko:
   `PlayerWatcher` (MediaSessionManager.getActiveSessions s komponentom služby; predvolene iba `com.spotify.music`,
-  Prefs `spotifyOnly`; skóre hrá +4 / má názov +2 / Spotify +1) a `LinkClient`. Upozornenia sa nečítajú.
+  Prefs `spotifyOnly`; skóre hrá +4 / má názov +2 / Spotify +1), `RadioServer` a `LinkClient`. Upozornenia sa nečítajú.
+- **`RadioServer` (hlavná cesta od 1.1, 2026-12-11):** HTTP server `ServerSocket` 0.0.0.0:47802 (TCP; UDP maják
+  na rovnakom čísle portu nevadí), vlákno na accept + malý pool. `/now` JSON, `/art` JPEG 200×200 (orez + cache
+  podľa artId), `/cmd?c=play_pause|play|pause|next|prev` → `PlayerWatcher.command` na hlavnom vlákne, `/ping`.
+  Dôvod: sieť ZLinku (AndroidAP_*) si vyžiada Android Auto cez `WifiNetworkSpecifier` – iné appky ju nevidia
+  (ConnectivityManager 0 sietí) a odchádzajúce spojenia idú mobilnými dátami; prijaté spojenie z wlan0 však
+  odpovedá cez wlan0. Rešpektuje prepínač `enabled`. Stav `AddonState.server` (posledná IP rádia, čas, počet),
+  do záznamu iba pri novej IP alebo po 15 s pauze (rádio sa pýta každú sekundu).
 - `PlayerWatcher` → `NowPlaying` (pozícia v čase `atElapsed`, obal JPEG ≤ 320 px, `artId` = CRC32).
-- `LinkClient` (vlákna, blokujúce sokety):
+- `LinkClient` (**záloha**, napr. hotspot mobilu; vlákna, blokujúce sokety):
   - kandidáti: ručná IP (Prefs `host`) → posledná úspešná → majáky z rádia (UDP 47802, posledných 15 s) →
     odpovede na `discover` (broadcast UDP 47801 cez nenaviazaný socket aj cez každú Wi-Fi `Network`) →
     brány Wi-Fi sietí → 192.168.49.1 ak existuje rozhranie `p2p*`;
@@ -42,21 +49,20 @@ Majiteľ komunikuje po **slovensky** – odpovedaj po slovensky, UI texty sú po
   `adb shell am start -n sk.polaris.addon/.DemoPlayerActivity` (debug demo prehrávač, 2 skladby s obalom),
   launcheru vezmi prístup k upozorneniam (`cmd notification disallow_listener sk.altea.launcher/sk.altea.launcher.media.MediaListenerService`),
   inak zobrazí lokálnu demo reláciu namiesto „mobilu“ (po teste prístup vráť `allow_listener`).
-  Addon nájde rádio cez maják (10.0.2.15/16) a karta hudby v launcheri ukáže „… · mobil“, minútu a tlačidlá.
+  Launcher nájde addon skenom (10.0.2.x, „HTTP: mobil 10.0.2.16“ v logu) a karta hudby ukáže „… · mobil“,
+  minútu a tlačidlá; podržanie karty = diagnostika. Ručne: `adb shell "echo -e 'GET /now HTTP/1.0\r\n\r\n' | nc 127.0.0.1 47802"`.
 - Logy: `adb logcat -s PolarisAddon PolarisLink PolarisMedia`.
 
 ## Kde pokračovať (stav 2026-12-11)
-- Addon 1.0 je na GitHube a CI build prešiel; launcher v2.15 (strana rádia) je v `e3fko/Polaris-launcher`.
-- **Ďalší krok: test na skutočnom mobile + rádiu** – majiteľ nainštaluje APK z Actions, povolí prístup
-  k upozorneniam a vypne optimalizáciu batérie. Keď sa nespojí, vypýtaj si „Diagnostika → Kopírovať“ z addonu
-  a „Diagnostika hudby“ z launchera a podľa toho uprav hľadanie rádia (pozri riziko nižšie).
-- Až potom nápady zo zoznamu nižšie.
+- Addon 1.1 + launcher v2.16: otočený smer (rádio sa pýta HTTP). Overené v emulátore (sken, /now, /art, ⏭ z rádia,
+  strata mobilu po 3 chybách a opätovné nájdenie cez uloženú IP).
+- **Ďalší krok: test v aute** – ak sa nespojí, vypýtaj si „Diagnostika → Kopírovať“ z addonu (server, posledná
+  požiadavka rádia, rozhrania) a v rádiu podržanie karty hudby (IP rádia, IP mobilu, chyby).
 
 ## Overené / otvorené
 - Overené v emulátore (2026-12-10): vyhľadanie majákom, spojenie drží (ping/pong), názov + obal + minúta,
   ďalšia/pauza z rádia, po zabití addonu launcher kartu vyprázdni.
-- **Neoverené na skutočnom mobile + rádiu.** Riziko: pri bezdrôtovom AA si sieť k rádiu môže vyžiadať Android Auto
-  cez `WifiNetworkSpecifier` – taká sieť nemusí byť pre iné aplikácie viditeľná/použiteľná. Vtedy pomôže maják
-  (prichádza nenaviazane), ručná IP, alebo hotspot mobilu. Pri probléme si vypýtaj text z „Diagnostika → Kopírovať“.
+- **Potvrdené v aute (2026-12-11, addon 1.0):** sieť ZLinku si vyžiada Android Auto cez `WifiNetworkSpecifier`,
+  addon ju nevidí a jeho UDP/TCP ide mobilnými dátami; prijímanie z wlan0 funguje → preto HTTP server v 1.1.
 - Nápady: Bluetooth (RFCOMM) ako záloha – na FYT rádiách býva BT mimo Androidu, preto zatiaľ iba Wi-Fi;
   automatické spustenie po pripojení k Wi-Fi rádia; ďalšie prehrávače (už ide vypnutím „Iba Spotify“).

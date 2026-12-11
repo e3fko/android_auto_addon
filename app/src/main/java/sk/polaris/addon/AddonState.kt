@@ -35,6 +35,17 @@ enum class LinkPhase { OFF, SEARCHING, CONNECTED }
 
 data class LinkStatus(val phase: LinkPhase = LinkPhase.OFF, val radio: String = "", val detail: String = "")
 
+/** HTTP server pre rádio ([RadioServer]). */
+data class ServerStatus(
+    val running: Boolean = false,
+    val error: String? = null,
+    /** IP, z ktorej sa rádio naposledy pýtalo, čas (HH:mm:ss) a cesta. */
+    val lastIp: String = "",
+    val lastTime: String = "",
+    val lastPath: String = "",
+    val requests: Long = 0,
+)
+
 /** Stav doplnku pre obrazovku (služba ho plní, aktivita ho len zobrazuje). */
 object AddonState {
     private val _listener = MutableStateFlow(false)
@@ -43,6 +54,10 @@ object AddonState {
 
     private val _link = MutableStateFlow(LinkStatus())
     val link: StateFlow<LinkStatus> = _link.asStateFlow()
+
+    private val _server = MutableStateFlow(ServerStatus())
+    val server: StateFlow<ServerStatus> = _server.asStateFlow()
+    fun setServer(v: ServerStatus) { _server.value = v }
 
     private val _track = MutableStateFlow<NowPlaying?>(null)
     val track: StateFlow<NowPlaying?> = _track.asStateFlow()
