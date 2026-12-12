@@ -58,6 +58,7 @@ class RadioServer(
         if (running) return
         running = true
         Thread(::acceptLoop, "Polaris-http-accept").apply { isDaemon = true }.start()
+        Thread(::summaryLoop, "Polaris-http-summary").apply { isDaemon = true }.start()
     }
 
     fun stop() {
@@ -146,17 +147,65 @@ class RadioServer(
         }
     }
 
+    // ---- súhrn /now (od 1.3): rádio sa pýta každú sekundu, preto do záznamu iba raz za minútu + dlhé pauzy hneď
+    private var nowCount = 0
+    private var nowMaxGap = 0L
+    private var prevMinuteCount = 0
+    private var lastPingLogAt = 0L
+
     private fun noteRequest(ip: String, path: String) {
         val now = System.currentTimeMillis()
         val time = fmt.format(Date(now))
         val st = AddonState.server.value
         AddonState.setServer(st.copy(lastIp = ip, lastTime = time, lastPath = path, requests = st.requests + 1))
-        // záznam nezaplavujeme (rádio sa pýta každú sekundu): iba nová IP alebo prvá požiadavka po pauze
         synchronized(this) {
-            if (ip != lastLogIp || now - lastLogAt > 15_000) AddonState.log("Rádio sa pýtalo z $ip ($time) $path")
+            if (ip != lastLogIp) AddonState.log("Rádio sa pýta z $ip ($time) $path")
             lastLogIp = ip
             lastLogAt = now
+            when (path) {
+                "/now" -> {
+                    if (lastNowAt > 0) {
+                        val gap = now - lastNowAt
+                        if (gap > nowMaxGap) nowMaxGap = gap
+                        if (gap > PAUSE_LOG_MS) {
+                            AddonState.log("Pauza ${secs(gap)} (${fmt.format(Date(lastNowAt))}–$time)")
+                        }
+                    }
+                    lastNowAt = now
+                    nowCount++
+                }
+                "/ping" -> if (now - lastPingLogAt > 15_000) {
+                    lastPingLogAt = now
+                    AddonState.log("Rádio hľadá mobil (/ping z $ip)")
+                }
+                "/cmd", "/art" -> AddonState.log("Rádio: $path z $ip")
+            }
         }
+    }
+
+    /** Každú minútu: „Rádio: 58× /now za poslednú minútu, najdlhšia pauza 3 s“. */
+    private fun summaryLoop() {
+        while (running) {
+            SystemClock.sleep(60_000)
+            if (!running) break
+            synchronized(this) {
+                val now = System.currentTimeMillis()
+                // aj prebiehajúca pauza (od poslednej /now do teraz) sa počíta
+                val open = if (lastNowAt > 0) now - lastNowAt else 0L
+                val maxGap = maxOf(nowMaxGap, if (nowCount > 0 || prevMinuteCount > 0) minOf(open, 60_000L) else 0L)
+                if (nowCount > 0 || prevMinuteCount > 0) {
+                    AddonState.log("Rádio: $nowCount× /now za poslednú minútu, najdlhšia pauza ${secs(maxGap)}")
+                }
+                prevMinuteCount = nowCount
+                nowCount = 0
+                nowMaxGap = 0
+            }
+        }
+    }
+
+    private fun secs(ms: Long): String {
+        val s = ms / 1000.0
+        return if (s >= 10 || ms % 1000 < 50) "${Math.round(s)} s" else String.format(Locale.ROOT, "%.1f s", s)
     }
 
     private fun nowJson(): JSONObject {
@@ -229,6 +278,12 @@ class RadioServer(
     }.getOrElse { emptyList() }
 
     companion object {
+        /** Pauza medzi dvoma /now dlhšia ako toto sa zapíše hneď. */
+        const val PAUSE_LOG_MS = 5000L
+
+        /** Čas poslednej /now – v companion, aby pauza prežila reštart služby (nový RadioServer). */
+        @Volatile private var lastNowAt = 0L
+
         /** IPv4 rozhrania mobilu („wlan0 192.168.43.54/24“). */
         fun interfaces(): List<String> = runCatching {
             NetworkInterface.getNetworkInterfaces().toList()

@@ -56,6 +56,15 @@ Majiteľ komunikuje po **slovensky** – odpovedaj po slovensky, UI texty sú po
   minútu a tlačidlá; podržanie karty = diagnostika. Ručne: `adb shell "echo -e 'GET /now HTTP/1.0\r\n\r\n' | nc 127.0.0.1 47802"`.
 - Logy: `adb logcat -s PolarisAddon PolarisLink PolarisMedia`.
 
+## Addon 1.3 (2026-12-12, s launcherom v2.18)
+- `RadioServer`: `/now` sa nezapisuje jednotlivo – raz za minútu „Rádio: 58× /now za poslednú minútu, najdlhšia pauza 3 s“
+  (vlákno `summaryLoop`), pauza > `PAUSE_LOG_MS` (5 s) hneď pri ďalšej `/now`: „Pauza 23 s (17:14:02–17:14:25)“
+  (`lastNowAt` je v companion, prežije reštart služby). `/ping` max raz za 15 s, `/art` a `/cmd` vždy, nová IP rádia vždy.
+- Záloha `LinkClient` (UDP/TCP) beží iba pri Prefs `fallback` (predvolene **vyp.**, prepínač v Nastaveniach;
+  `AddonListenerService.syncFallback()` – nová inštancia pri zapnutí, ručná IP rádia sa ukáže iba so zálohou).
+- Varovanie `PowerManager.isPowerSaveMode` na vrchu obrazovky („Úsporný režim obmedzuje posielanie skladby“) + v diagnostike.
+- Overené v emulátore (súhrn, pauza, prepínač, varovanie). V emulátore úsporný režim odstrihol sieť launchera na pozadí.
+
 ## Kde pokračovať (stav 2026-12-11)
 - Addon 1.1 + launcher v2.16: otočený smer (rádio sa pýta HTTP). Overené v emulátore (sken, /now, /art, ⏭ z rádia,
   strata mobilu po 3 chybách a opätovné nájdenie cez uloženú IP).

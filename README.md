@@ -25,6 +25,7 @@ Polaris ho nájde skenom svojej podsiete (napr. 192.168.43.2–254), potom sa p�
 
 **Záloha – mobil sa pripája k rádiu (TCP 47800 / UDP)**: maják cez UDP broadcast, brána Wi-Fi siete,
 Wi-Fi Direct 192.168.49.1, alebo ručná **IP adresa rádia** v aplikácii. Hodí sa pri hotspote mobilu.
+Od verzie 1.3 je predvolene **vypnutá** (Nastavenia → Záloha (UDP / TCP)).
 
 ## Protokol
 ### HTTP (hlavná cesta, mobil počúva na TCP 47802, HTTP/1.0, `Connection: close`)

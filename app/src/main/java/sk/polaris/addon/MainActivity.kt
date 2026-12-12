@@ -97,10 +97,12 @@ class MainActivity : ComponentActivity() {
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         var access by remember { mutableStateOf(AddonListenerService.hasAccess(this)) }
         var batteryOk by remember { mutableStateOf(batteryExempt()) }
+        var powerSave by remember { mutableStateOf(AddonListenerService.powerSave(this)) }
         LaunchedEffect(Unit) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 access = AddonListenerService.hasAccess(this@MainActivity)
                 batteryOk = batteryExempt()
+                powerSave = AddonListenerService.powerSave(this@MainActivity)
             }
         }
         val link by AddonState.link.collectAsState()
@@ -114,6 +116,7 @@ class MainActivity : ComponentActivity() {
             while (true) {
                 delay(2000)
                 ifaces = RadioServer.interfaces()
+                powerSave = AddonListenerService.powerSave(this@MainActivity)
                 tick++
             }
         }
@@ -123,6 +126,7 @@ class MainActivity : ComponentActivity() {
         var enabled by remember { mutableStateOf(prefs.enabled) }
         var spotifyOnly by remember { mutableStateOf(prefs.spotifyOnly) }
         var host by remember { mutableStateOf(prefs.manualHost) }
+        var fallback by remember { mutableStateOf(prefs.fallback) }
 
         Column(
             Modifier
@@ -142,6 +146,24 @@ class MainActivity : ComponentActivity() {
                 Column {
                     Text("Polaris Addon", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     Text("Rádio Polaris si z mobilu berie, čo hrá na Spotify", fontSize = 14.sp, color = Secondary)
+                }
+            }
+
+            if (powerSave) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF4A3200)).padding(16.dp),
+                ) {
+                    Text("⚠ Úsporný režim obmedzuje posielanie skladby", color = Color(0xFFFFC107), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Android v úspornom režime brzdí sieť a prácu na pozadí – rádio môže dostávať skladbu s výpadkami. " +
+                            "Vypni úsporný režim batérie (rýchle nastavenia / Nastavenia → Batéria).",
+                        color = Color.White, fontSize = 14.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = {
+                        runCatching { startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
+                    }) { Text("Nastavenia batérie") }
                 }
             }
 
@@ -195,13 +217,15 @@ class MainActivity : ComponentActivity() {
                     "Rozhrania: " + ifaces.joinToString(" · ").ifEmpty { "žiadne" },
                     color = Secondary, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
                 )
-                Spacer(Modifier.height(6.dp))
-                val (ltxt, lcol) = when (link.phase) {
-                    LinkPhase.CONNECTED -> "Záloha: pripojené k ${link.radio}" to Green
-                    LinkPhase.SEARCHING -> "Záloha (hotspot): hľadám rádio…" to Secondary
-                    LinkPhase.OFF -> "Záloha: ${link.detail.ifBlank { "nebeží" }}" to Secondary
+                if (fallback) {
+                    Spacer(Modifier.height(6.dp))
+                    val (ltxt, lcol) = when (link.phase) {
+                        LinkPhase.CONNECTED -> "Záloha: pripojené k ${link.radio}" to Green
+                        LinkPhase.SEARCHING -> "Záloha (hotspot): hľadám rádio…" to Secondary
+                        LinkPhase.OFF -> "Záloha: ${link.detail.ifBlank { "nebeží" }}" to Secondary
+                    }
+                    Text(ltxt, color = lcol, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                Text(ltxt, color = lcol, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Rádio (launcher Polaris) si skladbu pýta samo, keď je mobil pripojený na jeho Wi-Fi " +
@@ -232,21 +256,39 @@ class MainActivity : ComponentActivity() {
                     })
                 }
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = host,
-                    onValueChange = { host = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    label = { Text("IP adresa rádia – záloha (nepovinné)") },
-                    supportingText = { Text("Nájdeš ju v rádiu: Polaris → Nastavenia → Hudba. Prázdne = hľadať automaticky.") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (host.trim() != prefs.manualHost) {
-                    Button(onClick = {
-                        prefs.manualHost = host
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Záloha (UDP / TCP)", color = Color.White, fontSize = 16.sp)
+                        Text(
+                            "Mobil sa sám pripája k rádiu – iba ak je rádio na hotspote mobilu. Pri ZLinku / Android Auto " +
+                                "netreba (rádio sa pýta samo), preto predvolene vypnuté.",
+                            color = Secondary, fontSize = 13.sp,
+                        )
+                    }
+                    Switch(checked = fallback, onCheckedChange = {
+                        fallback = it
+                        prefs.fallback = it
                         AddonListenerService.settingsChanged()
-                        toast("Uložené")
-                    }) { Text("Uložiť IP") }
+                    })
+                }
+                if (fallback) {
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = host,
+                        onValueChange = { host = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("IP adresa rádia – záloha (nepovinné)") },
+                        supportingText = { Text("Nájdeš ju v rádiu: Polaris → Nastavenia → Hudba. Prázdne = hľadať automaticky.") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (host.trim() != prefs.manualHost) {
+                        Button(onClick = {
+                            prefs.manualHost = host
+                            AddonListenerService.settingsChanged()
+                            toast("Uložené")
+                        }) { Text("Uložiť IP") }
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 if (batteryOk) {

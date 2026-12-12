@@ -20,4 +20,12 @@ class AddonPrefs(context: Context) {
     var manualHost: String
         get() = sp.getString("host", "") ?: ""
         set(v) = sp.edit().putString("host", v.trim()).apply()
+
+    /**
+     * Záloha mobil → rádio (UDP hľadanie + TCP 47800), napr. keď je rádio na hotspote mobilu. Predvolene vypnutá
+     * (od 1.3) – pri ZLinku nefunguje (Android Auto si sieť vyžiada samo) a iba zahlcuje záznam.
+     */
+    var fallback: Boolean
+        get() = sp.getBoolean("fallback", false)
+        set(v) = sp.edit().putBoolean("fallback", v).apply()
 }

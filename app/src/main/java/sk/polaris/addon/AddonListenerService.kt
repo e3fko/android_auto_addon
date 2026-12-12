@@ -18,26 +18,50 @@ class AddonListenerService : NotificationListenerService() {
     private var watcher: PlayerWatcher? = null
     private var link: LinkClient? = null
     private var server: RadioServer? = null
+    private var prefs: AddonPrefs? = null
+    /** Posledná skladba – pre zálohu zapnutú za behu. */
+    @Volatile private var lastNp: NowPlaying? = null
 
     override fun onListenerConnected() {
         AddonState.setListener(true)
         AddonState.log("Služba spustená")
         val prefs = AddonPrefs(this)
-        // hlavná cesta: rádio sa pýta HTTP serveru v mobile; LinkClient (mobil sa pripája k rádiu) je záloha
+        this.prefs = prefs
+        // hlavná cesta: rádio sa pýta HTTP serveru v mobile; LinkClient (mobil sa pripája k rádiu, UDP/TCP) je
+        // záloha – od 1.3 beží iba ak je zapnutá v Nastaveniach
         val srv = RadioServer(deviceName(), { prefs.enabled }) { c -> main.post { watcher?.command(c) } }
-        val l = LinkClient(this, prefs) { c -> main.post { watcher?.command(c) } }
         val w = PlayerWatcher(this, ComponentName(this, AddonListenerService::class.java), prefs) { np ->
+            lastNp = np
             AddonState.setTrack(np)
             srv.update(np)
-            l.update(np)
+            link?.update(np)
         }
         server = srv
-        link = l
         watcher = w
         instance = this
         srv.start()
-        l.start()
+        syncFallback()
         w.start()
+    }
+
+    /** Spustí / zastaví zálohu (LinkClient) podľa nastavenia. Volá sa na hlavnom vlákne. */
+    private fun syncFallback() {
+        val p = prefs ?: return
+        val l = link
+        if (p.fallback && l == null) {
+            val n = LinkClient(this, p) { c -> main.post { watcher?.command(c) } }
+            link = n
+            n.start()
+            n.update(lastNp)
+            AddonState.log("Záloha (UDP/TCP) zapnutá")
+        } else if (!p.fallback) {
+            if (l != null) {
+                l.stop()
+                link = null
+                AddonState.log("Záloha (UDP/TCP) vypnutá")
+            }
+            AddonState.setLink(LinkStatus(LinkPhase.OFF, detail = "vypnutá"))
+        }
     }
 
     override fun onListenerDisconnected() {
@@ -78,6 +102,7 @@ class AddonListenerService : NotificationListenerService() {
             val s = instance ?: return
             s.main.post {
                 s.watcher?.refresh()
+                s.syncFallback()
                 s.link?.reconnect()
             }
         }
@@ -93,8 +118,10 @@ class AddonListenerService : NotificationListenerService() {
                 )
                 appendLine("Rozhrania: ${RadioServer.interfaces().joinToString().ifEmpty { "žiadne" }}")
                 appendLine()
+                appendLine("Úsporný režim: " + if (powerSave(s)) "ZAPNUTÝ – obmedzuje posielanie skladby" else "vypnutý")
+                appendLine()
                 appendLine("Záloha (mobil → rádio, TCP 47800 / UDP):")
-                append(s.link?.diagnostics() ?: "-\n")
+                append(s.link?.diagnostics() ?: "vypnutá (Nastavenia → Záloha)\n")
             }
         }
 
@@ -102,6 +129,10 @@ class AddonListenerService : NotificationListenerService() {
         fun rebind(context: Context) {
             runCatching { requestRebind(ComponentName(context, AddonListenerService::class.java)) }
         }
+
+        /** Úsporný režim batérie (Android obmedzuje sieť a prácu na pozadí). */
+        fun powerSave(context: Context): Boolean =
+            (context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode
 
         fun hasAccess(context: Context): Boolean =
             androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
