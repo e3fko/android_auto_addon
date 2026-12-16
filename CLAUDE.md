@@ -65,6 +65,21 @@ Majiteľ komunikuje po **slovensky** – odpovedaj po slovensky, UI texty sú po
 - Varovanie `PowerManager.isPowerSaveMode` na vrchu obrazovky („Úsporný režim obmedzuje posielanie skladby“) + v diagnostike.
 - Overené v emulátore (súhrn, pauza, prepínač, varovanie). V emulátore úsporný režim odstrihol sieť launchera na pozadí.
 
+
+## Addon 1.4 (2026-12-16, s launcherom v2.19) – výpadky skladby v aute
+- Hlásenie z auta (po 1.3/v2.18): skladba občas zmizne na pár sekúnd až minútu.
+- Príčina A (dlhé výpadky): mobil so zhasnutou obrazovkou prejde do Doze (aj počas jazdy – light doze) a aplikácii
+  na pozadí systém odstrihne sieť (iba okná údržby). NotificationListener na to nestačí.
+  → `KeepAliveService` (služba na popredí, `foregroundServiceType="connectedDevice"`, kanál `polaris_link` IMPORTANCE_MIN):
+  beží, kým je `enabled` (`AddonListenerService.syncKeepAlive()`, aj z `MainActivity.onResume` – Android 12+ ju
+  z pozadia spustí iba s výnimkou z úspory batérie). Kým sa rádio pýtalo za posledných 120 s (`RadioServer.noteRequest`
+  → `KeepAliveService.radioSeen()`), drží WifiLock HIGH_PERF + PARTIAL_WAKE_LOCK (10 min limit, obnovuje sa).
+  Oranžová karta „Povoliť beh na pozadí“ → `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`. Diagnostika: výnimka, Doze, služba, zámky.
+- Príčina B (krátke výpadky) rieši launcher v2.19: prázdny názov z /now zmaže kartu až po 15 s.
+- Debug demo: `am start -n sk.polaris.addon/.DemoPlayerActivity --ei blank 6` = relácia bez metadát na 6 s (singleTask).
+- Overené v emulátore: služba na popredí + zámky bežia, 6 s bez názvu → karta ostala, 22 s → zmizla po 15,9 s a vrátila sa.
+  Doze sa v jednom emulátore NEDÁ overiť (lokálna premávka sa neodstrihne ani bez služby) – treba test v aute.
+
 ## Kde pokračovať (stav 2026-12-11)
 - Addon 1.1 + launcher v2.16: otočený smer (rádio sa pýta HTTP). Overené v emulátore (sken, /now, /art, ⏭ z rádia,
   strata mobilu po 3 chybách a opätovné nájdenie cez uloženú IP).

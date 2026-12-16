@@ -154,6 +154,7 @@ class RadioServer(
     private var lastPingLogAt = 0L
 
     private fun noteRequest(ip: String, path: String) {
+        KeepAliveService.radioSeen()
         val now = System.currentTimeMillis()
         val time = fmt.format(Date(now))
         val st = AddonState.server.value

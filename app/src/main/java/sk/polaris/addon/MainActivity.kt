@@ -90,7 +90,17 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // po povolení prístupu / aktualizácii sa služba niekedy nepripojí sama
         if (AddonListenerService.hasAccess(this) && !AddonState.listener.value) AddonListenerService.rebind(this)
+        // 1.4: služba na popredí – z aktivity ju Android spustiť dovolí vždy (z pozadia iba s výnimkou z úspory batérie)
+        if (AddonListenerService.hasAccess(this) && AddonPrefs(this).enabled) KeepAliveService.start(this)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !askedNotif &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            askedNotif = true
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
     }
+
+    private var askedNotif = false
 
     @Composable
     private fun Screen(prefs: AddonPrefs) {
@@ -164,6 +174,23 @@ class MainActivity : ComponentActivity() {
                     OutlinedButton(onClick = {
                         runCatching { startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
                     }) { Text("Nastavenia batérie") }
+                }
+            }
+
+            // 1.4: bez výnimky Android pri zhasnutom mobile odstrihne addonu sieť → rádio skladbu stratí až na minútu
+            if (access && !batteryOk) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF4A3200)).padding(16.dp),
+                ) {
+                    Text("⚠ Povoľ beh na pozadí", color = Color(0xFFFFC107), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Keď mobil zhasne, Android addonu občas vypne sieť a skladba v rádiu na pár sekúnd až minútu zmizne. " +
+                            "Ťukni a potvrď „Povoliť“ (neoptimalizovať batériu).",
+                        color = Color.White, fontSize = 14.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = { openBatterySettings() }) { Text("Povoliť beh na pozadí") }
                 }
             }
 
@@ -387,8 +414,9 @@ class MainActivity : ComponentActivity() {
         (getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
 
     private fun openBatterySettings() {
-        // bez povolenia REQUEST_IGNORE_BATTERY_OPTIMIZATIONS – zoznam aplikácií, používateľ vyberie „Neoptimalizovať“
+        // 1.4: priamy dialóg „Povoliť“ (REQUEST_IGNORE_BATTERY_OPTIMIZATIONS), záloha = zoznam aplikácií
         val intents = listOf(
+            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")),
             Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")),
         )

@@ -5,6 +5,7 @@
         <activity
             android:name=".DemoPlayerActivity"
             android:exported="true"
-            android:label="Demo prehrávač" />
+            android:label="Demo prehrávač"
+            android:launchMode="singleTask" />
     </application>
 </manifest>

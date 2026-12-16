@@ -12,8 +12,8 @@ android {
         applicationId = "sk.polaris.addon"
         minSdk = 26          // Android 8.0+ (mobily)
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
     }
 
     buildTypes {

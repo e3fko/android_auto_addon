@@ -86,6 +86,18 @@ class DemoPlayerActivity : Activity() {
         )
     }
 
+    /**
+     * Test výpadku názvu (ako Spotify medzi skladbami):
+     * `am start -n sk.polaris.addon/.DemoPlayerActivity --ei blank 5` → relácia bez metadát na 5 s.
+     */
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        val s = intent.getIntExtra("blank", 0)
+        if (s <= 0) return
+        session.setMetadata(null)
+        window.decorView.postDelayed({ publish() }, s * 1000L)
+    }
+
     override fun onDestroy() {
         session.release()
         super.onDestroy()

@@ -42,6 +42,13 @@ class AddonListenerService : NotificationListenerService() {
         srv.start()
         syncFallback()
         w.start()
+        syncKeepAlive()
+    }
+
+    /** 1.4: služba na popredí beží, kým je zapnuté posielanie do rádia (inak Doze odstrihne sieť). */
+    private fun syncKeepAlive() {
+        val p = prefs ?: return
+        if (p.enabled) KeepAliveService.start(this) else KeepAliveService.stop(this)
     }
 
     /** Spustí / zastaví zálohu (LinkClient) podľa nastavenia. Volá sa na hlavnom vlákne. */
@@ -103,6 +110,7 @@ class AddonListenerService : NotificationListenerService() {
             s.main.post {
                 s.watcher?.refresh()
                 s.syncFallback()
+                s.syncKeepAlive()
                 s.link?.reconnect()
             }
         }
@@ -119,6 +127,10 @@ class AddonListenerService : NotificationListenerService() {
                 appendLine("Rozhrania: ${RadioServer.interfaces().joinToString().ifEmpty { "žiadne" }}")
                 appendLine()
                 appendLine("Úsporný režim: " + if (powerSave(s)) "ZAPNUTÝ – obmedzuje posielanie skladby" else "vypnutý")
+                val pm = s.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                appendLine("Výnimka z úspory batérie: " + if (pm.isIgnoringBatteryOptimizations(s.packageName)) "áno" else "NIE")
+                appendLine("Doze (nečinnosť): " + if (pm.isDeviceIdleMode) "áno" else "nie")
+                append(KeepAliveService.diagnostics())
                 appendLine()
                 appendLine("Záloha (mobil → rádio, TCP 47800 / UDP):")
                 append(s.link?.diagnostics() ?: "vypnutá (Nastavenia → Záloha)\n")
