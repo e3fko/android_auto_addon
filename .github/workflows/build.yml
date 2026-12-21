@@ -16,9 +16,33 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build
-        run: gradle :app:assembleRelease
+      # Stály podpisový kľúč zo Secrets – bez neho by mal každý beh iný podpis a APK by sa nedalo aktualizovať.
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.POLARIS_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::Chýba secret POLARIS_KEYSTORE_BASE64"; exit 1; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/polaris.keystore"
+          echo "POLARIS_KEYSTORE=$RUNNER_TEMP/polaris.keystore" >> "$GITHUB_ENV"
+      - name: Test and build
+        env:
+          POLARIS_KEYSTORE_PASSWORD: ${{ secrets.POLARIS_KEYSTORE_PASSWORD }}
+          POLARIS_KEY_ALIAS: ${{ secrets.POLARIS_KEY_ALIAS }}
+          POLARIS_KEY_PASSWORD: ${{ secrets.POLARIS_KEY_PASSWORD }}
+        run: gradle :app:testReleaseUnitTest :app:assembleRelease
+      # Odtlačok certifikátu je verejný údaj; iný odtlačok = APK by sa nenainštalovalo cez starú verziu.
+      - name: Check signature
+        run: |
+          EXPECTED=823f4fd935ded359ce6438461fa4c1a77152631327ddb3ddde12bfe3f19e1484
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee certs.txt
+          grep -q "$EXPECTED" certs.txt
+          VERSION=$(sed -n "s/.*versionName = \"\(.*\)\".*/\1/p" app/build.gradle.kts)
+          cp app/build/outputs/apk/release/app-release.apk "PolarisAddon-$VERSION.apk"
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/polaris.keystore"
       - uses: actions/upload-artifact@v4
         with:
           name: PolarisAddon-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: PolarisAddon-*.apk
