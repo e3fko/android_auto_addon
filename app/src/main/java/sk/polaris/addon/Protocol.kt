@@ -13,6 +13,13 @@ package sk.polaris.addon
  *   (TCP/UDP vyššie je od 1.1 iba záloha – napr. keď je rádio pripojené na hotspot mobilu.)
  * - HTTP (hlavná cesta od 1.1): mobil počúva na TCP [HTTP_PORT], rádio sa pýta – pozri [RadioServer]:
  *   `GET /now`, `GET /art`, `GET /cmd?c=play_pause|next|prev`, `GET /ping`.
+ * - Upozornenia (od 3.0, strana rádia `notif/PhoneNotifs.kt`, šifrovanie `PairCrypto.kt` – v oboch projektoch rovnaké):
+ *   - `GET /pair?p=<verejný kľúč hex>&m=<HMAC>&name=<rádio>` → `{"p","m","id","device"}`, 403 = zlý kód / okno zatvorené
+ *   - `GET /notif?id=<párovanie>&e=<beh>&s=<posledné q>&n=<náhodné>&m=<HMAC>` → zašifrované
+ *     `{"v":1,"e","head","next","more","off","items":[{"q","id","rev","pkg","app","icon","title","text","ts","tz","age","alert"}]}`
+ *   - `GET /nicon?id=…&p=<balík>&n=…&m=…` → zašifrované PNG 96×96
+ *   - 401 = nespárované. Zašifrované telo = 12 B IV + AES-256-GCM, overovacie dáta = cieľ požiadavky bez `&m=…`.
+ *   - `e` = beh servera; iné `e` → všetko práve zobrazené. `rev` sa zmení iba pri novom obsahu, `id` ostáva.
  */
 object Protocol {
     const val TCP_PORT = 47800

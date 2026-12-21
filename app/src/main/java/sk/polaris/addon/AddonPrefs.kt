@@ -21,6 +21,16 @@ class AddonPrefs(context: Context) {
         get() = sp.getString("host", "") ?: ""
         set(v) = sp.edit().putString("host", v.trim()).apply()
 
+    /** Posielať upozornenia do spárovaného rádia. */
+    var notif: Boolean
+        get() = sp.getBoolean("notif", true)
+        set(v) = sp.edit().putBoolean("notif", v).apply()
+
+    /** Aplikácie (balíky), ktorých upozornenia sa neposielajú. */
+    var notifOff: Set<String>
+        get() = sp.getStringSet("notifOff", null)?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("notifOff", v).apply()
+
     /**
      * Záloha mobil → rádio (UDP hľadanie + TCP 47800), napr. keď je rádio na hotspote mobilu. Predvolene vypnutá
      * (od 1.3) – pri ZLinku nefunguje (Android Auto si sieť vyžiada samo) a iba zahlcuje záznam.

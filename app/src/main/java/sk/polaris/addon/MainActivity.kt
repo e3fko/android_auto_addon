@@ -79,9 +79,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = AddonPrefs(this)
+        NotifHub.init(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Green, onPrimary = Color.White, background = Color(0xFF07090D))) {
-                Screen(prefs)
+                var pickApps by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                if (pickApps) NotifAppsScreen(prefs) { pickApps = false } else Screen(prefs) { pickApps = true }
             }
         }
     }
@@ -103,7 +105,7 @@ class MainActivity : ComponentActivity() {
     private var askedNotif = false
 
     @Composable
-    private fun Screen(prefs: AddonPrefs) {
+    private fun Screen(prefs: AddonPrefs, onPickApps: () -> Unit) {
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         var access by remember { mutableStateOf(AddonListenerService.hasAccess(this)) }
         var batteryOk by remember { mutableStateOf(batteryExempt()) }
@@ -155,7 +157,7 @@ class MainActivity : ComponentActivity() {
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text("Polaris Addon", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("Rádio Polaris si z mobilu berie, čo hrá na Spotify", fontSize = 14.sp, color = Secondary)
+                    Text("Skladba zo Spotify a upozornenia v rádiu Polaris", fontSize = 14.sp, color = Secondary)
                 }
             }
 
@@ -196,13 +198,13 @@ class MainActivity : ComponentActivity() {
 
             // 1. prístup
             Card {
-                Title("1. Prístup k prehrávaču")
+                Title("1. Prístup k upozorneniam")
                 if (access) {
                     Text("Povolené ✓", color = Green, fontSize = 16.sp)
                 } else {
                     Text(
-                        "Aplikácia potrebuje „prístup k upozorneniam“ – iba tak Android dovolí zistiť, čo hrá Spotify. " +
-                            "Upozornenia nečíta ani nikam neposiela.",
+                        "Aplikácia potrebuje „prístup k upozorneniam“ – iba tak Android dovolí zistiť, čo hrá Spotify, " +
+                            "a poslať upozornenia do rádia. Upozornenia dostane iba rádio, ktoré sám spáruješ.",
                         color = Secondary, fontSize = 14.sp,
                     )
                     Spacer(Modifier.height(8.dp))
@@ -262,7 +264,10 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            // 3. čo hrá
+            // 3. upozornenia
+            Card { NotifCard(prefs, access, onPickApps) }
+
+            // čo hrá
             Card {
                 Title("Práve hrá")
                 NowPlayingRow(track)

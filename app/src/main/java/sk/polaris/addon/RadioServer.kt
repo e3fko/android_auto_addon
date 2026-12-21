@@ -31,6 +31,8 @@ import java.util.concurrent.TimeUnit
  * - `GET /cmd?c=play_pause|play|pause|next|prev` → `ok`
  * - `GET /ping` → `{"name":"PolarisAddon","ver":1,"device":"…","ips":["192.168.43.54",…]}`
  *
+ * - `GET /pair`, `/notif`, `/nicon` → upozornenia iba pre spárované rádio, zašifrované ([NotifHub], opis v [Protocol])
+ *
  * Beží v [AddonListenerService], teda aj keď je aplikácia zatvorená.
  */
 class RadioServer(
@@ -42,7 +44,7 @@ class RadioServer(
     @Volatile private var running = false
     @Volatile private var server: ServerSocket? = null
     @Volatile private var current: NowPlaying? = null
-    private val pool = ThreadPoolExecutor(1, 4, 30, TimeUnit.SECONDS, java.util.concurrent.SynchronousQueue()) { r ->
+    private val pool = ThreadPoolExecutor(1, 6, 30, TimeUnit.SECONDS, java.util.concurrent.SynchronousQueue()) { r ->
         Thread(r, "Polaris-http").apply { isDaemon = true }
     }.apply { rejectedExecutionHandler = ThreadPoolExecutor.DiscardPolicy() }
 
@@ -139,7 +141,7 @@ class RadioServer(
                             .put("ips", org.json.JSONArray(ipv4()))
                             .toString().toByteArray(Charsets.UTF_8),
                     )
-                    else -> respond(out, 404, "text/plain", "not found".toByteArray())
+                    else -> NotifHub.handle(target)?.let { respond(out, it.code, it.type, it.body) } ?: respond(out, 404, "text/plain", "not found".toByteArray())
                 }
             }
         } catch (_: Exception) {
@@ -179,7 +181,7 @@ class RadioServer(
                     lastPingLogAt = now
                     AddonState.log("Rádio hľadá mobil (/ping z $ip)")
                 }
-                "/cmd", "/art" -> AddonState.log("Rádio: $path z $ip")
+                "/cmd", "/art", "/pair" -> AddonState.log("Rádio: $path z $ip")
             }
         }
     }
@@ -264,7 +266,7 @@ class RadioServer(
     }
 
     private fun respond(out: OutputStream, code: Int, type: String, body: ByteArray) {
-        val reason = when (code) { 200 -> "OK"; 400 -> "Bad Request"; 404 -> "Not Found"; 405 -> "Method Not Allowed"; else -> "Error" }
+        val reason = when (code) { 200 -> "OK"; 400 -> "Bad Request"; 401 -> "Unauthorized"; 403 -> "Forbidden"; 404 -> "Not Found"; 405 -> "Method Not Allowed"; else -> "Error" }
         val head = "HTTP/1.0 $code $reason\r\nContent-Type: $type\r\nContent-Length: ${body.size}\r\n" +
             "Cache-Control: no-store\r\nConnection: close\r\n\r\n"
         out.write(head.toByteArray(Charsets.ISO_8859_1))

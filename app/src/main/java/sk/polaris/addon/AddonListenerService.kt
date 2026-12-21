@@ -10,7 +10,8 @@ import android.service.notification.StatusBarNotification
 
 /**
  * Služba „prístup k upozorneniam“ – systém ju drží pri živote, preto v nej beží sledovanie
- * Spotify ([PlayerWatcher]) aj spojenie s rádiom ([LinkClient]). Samotné upozornenia nečíta.
+ * Spotify ([PlayerWatcher]) aj spojenie s rádiom ([RadioServer], [LinkClient]).
+ * Od 3.0 odovzdáva aj upozornenia do [NotifHub] (iba pre spárované rádio).
  */
 class AddonListenerService : NotificationListenerService() {
 
@@ -27,6 +28,8 @@ class AddonListenerService : NotificationListenerService() {
         AddonState.log("Služba spustená")
         val prefs = AddonPrefs(this)
         this.prefs = prefs
+        NotifHub.init(this)
+        NotifHub.rescan(this)
         // hlavná cesta: rádio sa pýta HTTP serveru v mobile; LinkClient (mobil sa pripája k rádiu, UDP/TCP) je
         // záloha – od 1.3 beží iba ak je zapnutá v Nastaveniach
         val srv = RadioServer(deviceName(), { prefs.enabled }) { c -> main.post { watcher?.command(c) } }
@@ -98,8 +101,13 @@ class AddonListenerService : NotificationListenerService() {
         return if (m.startsWith(b, ignoreCase = true)) m else "$b $m".trim()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification?) {}
-    override fun onNotificationRemoved(sbn: StatusBarNotification?) {}
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        if (sbn != null && prefs != null) NotifHub.onPosted(this, sbn)
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        if (sbn != null && prefs != null) NotifHub.onRemoved(sbn)
+    }
 
     companion object {
         @Volatile private var instance: AddonListenerService? = null
@@ -109,6 +117,7 @@ class AddonListenerService : NotificationListenerService() {
             val s = instance ?: return
             s.main.post {
                 s.watcher?.refresh()
+                NotifHub.rescan(s)
                 s.syncFallback()
                 s.syncKeepAlive()
                 s.link?.reconnect()
@@ -131,6 +140,7 @@ class AddonListenerService : NotificationListenerService() {
                 appendLine("Výnimka z úspory batérie: " + if (pm.isIgnoringBatteryOptimizations(s.packageName)) "áno" else "NIE")
                 appendLine("Doze (nečinnosť): " + if (pm.isDeviceIdleMode) "áno" else "nie")
                 append(KeepAliveService.diagnostics())
+                append(NotifHub.diagnostics())
                 appendLine()
                 appendLine("Záloha (mobil → rádio, TCP 47800 / UDP):")
                 append(s.link?.diagnostics() ?: "vypnutá (Nastavenia → Záloha)\n")
