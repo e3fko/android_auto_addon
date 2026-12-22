@@ -1,4 +1,4 @@
-# Polaris Addon (repo android_auto_addon) – kontext pre Claude Code
+# Android Addon (repo android_auto_addon, predtým Polaris Addon) – kontext pre Claude Code
 
 Aplikácia do **mobilu** (nie do rádia): číta, čo hrá na Spotify (MediaSession), a posiela to cez Wi-Fi launcheru
 **Polaris** v rádiu Seat Altea. Launcher je samostatný projekt vo vedľajšom priečinku `Polarislauncher`
@@ -6,6 +6,11 @@ Aplikácia do **mobilu** (nie do rádia): číta, čo hrá na Spotify (MediaSess
 Vznikla 2026-12-10 (addon 1.0 + launcher v2.15), lebo ZLink (bezdrôtové Android Auto v rádiu) launcheru názov
 skladby nedáva ani v MediaSession, ani v upozorneniach.
 Majiteľ komunikuje po **slovensky** – odpovedaj po slovensky, UI texty sú po slovensky. Chce kompletné, otestované riešenia.
+
+> **Premenovanie (2026-12-22):** aplikácia sa volá **Android Addon**, verzia **2.0** (versionCode 7) – je NOVŠIA ako
+> „Polaris Addon 3.0“ (versionCode 6), číslovanie sa na želanie majiteľa začalo znova; versionCode iba zvyšovať.
+> Balík `sk.polaris.addon`, log `PolarisAddon`, `"name":"PolarisAddon"` v `/ping`, `"t":"polaris"` a `polaris-notif|`
+> ostávajú – inak by sa rozbila aktualizácia a spojenie s launchermi Polaris a Horizon.
 
 ## Technológie / build
 - Kotlin 2.0.21, Compose (BOM 2024.10.01), Material 3, AGP 8.7.3, Gradle 8.9, JDK 17 – rovnako ako launcher.

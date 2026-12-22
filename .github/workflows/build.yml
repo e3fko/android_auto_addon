@@ -38,11 +38,11 @@ jobs:
           "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee certs.txt
           grep -q "$EXPECTED" certs.txt
           VERSION=$(sed -n "s/.*versionName = \"\(.*\)\".*/\1/p" app/build.gradle.kts)
-          cp app/build/outputs/apk/release/app-release.apk "PolarisAddon-$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk "AndroidAddon-$VERSION.apk"
       - name: Remove signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/polaris.keystore"
       - uses: actions/upload-artifact@v4
         with:
-          name: PolarisAddon-apk
-          path: PolarisAddon-*.apk
+          name: AndroidAddon-apk
+          path: AndroidAddon-*.apk

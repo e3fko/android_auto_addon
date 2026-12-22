@@ -156,7 +156,7 @@ class MainActivity : ComponentActivity() {
                 )
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text("Polaris Addon", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Android Addon", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     Text("Skladba zo Spotify a upozornenia v rádiu Polaris", fontSize = 14.sp, color = Secondary)
                 }
             }
@@ -339,10 +339,10 @@ class MainActivity : ComponentActivity() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Title("Diagnostika", Modifier.weight(1f))
                     OutlinedButton(onClick = {
-                        val text = "Polaris Addon ${packageManager.getPackageInfo(packageName, 0).versionName}\n" +
+                        val text = "Android Addon ${packageManager.getPackageInfo(packageName, 0).versionName}\n" +
                             AddonListenerService.diagnostics() + "\nZáznam:\n" + log.joinToString("\n")
                         (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-                            .setPrimaryClip(ClipData.newPlainText("Polaris Addon", text))
+                            .setPrimaryClip(ClipData.newPlainText("Android Addon", text))
                         toast("Skopírované")
                     }) { Text("Kopírovať") }
                 }

@@ -136,7 +136,7 @@ class KeepAliveService : Service() {
         @Suppress("DEPRECATION")
         val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
         return b.setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-            .setContentTitle("Polaris Addon")
+            .setContentTitle("Android Addon")
             .setContentText(if (active) "Posiela skladbu do rádia" else "Čaká na rádio")
             .setOngoing(true)
             .setShowWhen(false)

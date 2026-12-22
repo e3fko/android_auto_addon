@@ -201,7 +201,7 @@ class LinkClient(
             s.tcpNoDelay = true
             send(
                 JSONObject().put("t", "hello").put("v", Protocol.VERSION)
-                    .put("device", deviceName()).put("app", "Polaris Addon")
+                    .put("device", deviceName()).put("app", "Android Addon")
             )
             // čítanie príkazov z rádia
             val reader = Thread({

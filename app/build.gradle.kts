@@ -12,8 +12,8 @@ android {
         applicationId = "sk.polaris.addon"
         minSdk = 26          // Android 8.0+ (mobily)
         targetSdk = 35
-        versionCode = 6
-        versionName = "3.0"
+        versionCode = 7
+        versionName = "2.0"
     }
 
     // Stály podpisový kľúč: na GitHube zo Secrets (premenné prostredia), lokálne ~/.android/debug.keystore.

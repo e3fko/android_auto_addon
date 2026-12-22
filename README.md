@@ -1,4 +1,4 @@
-# Polaris Addon (android_auto_addon)
+# Android Addon (android_auto_addon)
 
 Malá aplikácia do **mobilu**, ktorá cez **Wi-Fi** posiela skladbu zo **Spotify** a **upozornenia** do launchera
 **[Polaris](https://github.com/e3fko/Polaris-launcher)** v rádiu auta. Rieši to, že ZLink / Android Auto prijímač
@@ -7,13 +7,13 @@ v rádiu nedáva launcheru názov skladby.
 Do rádia posiela: názov skladby, interpreta, album, **obal albumu**, dĺžku a **aktuálnu minútu**, či hrá / je pauza.
 Z rádia späť prijíma tlačidlá ◀◀ ▶/❚❚ ▶▶ (ovládajú Spotify v mobile).
 
-Od 3.0 posiela aj **upozornenia z mobilu** (správy, e-maily…) – iba do spárovaného rádia a zašifrované.
+Posiela aj **upozornenia z mobilu** (správy, e-maily…) – iba do spárovaného rádia a zašifrované.
 
 ## Inštalácia
-1. APK: GitHub → **Releases** → `PolarisAddon-….apk` (alebo `./gradlew :app:assembleRelease`).
-2. Nainštaluj do mobilu, otvor **Polaris Addon** → **Povoliť prístup** (prístup k upozorneniam – iba tak
+1. APK: GitHub → **Releases** → `AndroidAddon-….apk` (alebo `./gradlew :app:assembleRelease`).
+2. Nainštaluj do mobilu, otvor **Android Addon** → **Povoliť prístup** (prístup k upozorneniam – iba tak
    Android dovolí zistiť, čo hrá Spotify, a čítať upozornenia).
-3. Odporúčané: **Úspora batérie** → pre Polaris Addon *Neoptimalizovať*.
+3. Odporúčané: **Úspora batérie** → pre Android Addon *Neoptimalizovať*.
 4. V rádiu: Polaris (v2.16+) → Nastavenia (podrž hodiny) → Hudba → **Skladba z mobilu** (predvolene zapnuté).
 5. Upozornenia: *3. Upozornenia* → **Spárovať rádio** → kód opíš v rádiu (zvonček → **Spárovať s mobilom**).
    **Vybrať aplikácie** = ktoré aplikácie smú posielať.

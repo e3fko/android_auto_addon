@@ -4,7 +4,7 @@ package sk.polaris.addon
  * Protokol s launcherom Polaris (sk.altea.launcher, súbor media/PhoneLink.kt) – pri zmene upraviť obe strany.
  *
  * - TCP [TCP_PORT] na rádiu: riadky JSON v UTF-8, každá správa končí `\n`.
- *   mobil → rádio: `{"t":"hello","v":1,"device":"Pixel 7","app":"Polaris Addon 1.0"}`
+ *   mobil → rádio: `{"t":"hello","v":1,"device":"Pixel 7","app":"Android Addon 1.0"}`
  *                  `{"t":"state","pkg","app","title","artist","album","dur","pos","playing","speed","artId"}`
  *                  `{"t":"art","id":"…","jpg":"<base64 JPEG>"}`, `{"t":"ping"}`
  *   rádio → mobil: `{"t":"hello","v":1,"name":"Polaris (…)"}`, `{"t":"cmd","c":"play|pause|toggle|next|prev"}`, `{"t":"pong"}`
